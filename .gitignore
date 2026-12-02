@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# 本地预处理数据和训练产物
+/data/
+/runs/
+/examples/saved_model/
+wandb/
+configs/wandb.json
+*.pt
+*.ckpt
