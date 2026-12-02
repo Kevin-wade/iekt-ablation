@@ -1,34 +1,105 @@
 # PyKT IEKT 与四个消融模型
 
-使用本地 PyKT 的目录布局。完整模型 [iekt.py](pykt/models/iekt.py)、公用预处理入口、题级数据加载、模型基类和两份 JSON 参数文件直接复制自本地。五个模型由 [init_model.py](pykt/models/init_model.py) 按 `model_name` 创建。
+本项目沿用 PyKT 的题目级流程。完整 IEKT 和四个消融共用数据预处理、训练循环和预测脚本。每个模型有自己的训练入口。
 
-| 模型名 | 模型文件 | 训练入口 |
-| --- | --- | --- |
-| `iekt` | [iekt.py](pykt/models/iekt.py) | [wandb_iekt_train.py](examples/wandb_iekt_train.py) |
-| `iekt_ce` | [iekt_ce.py](pykt/models/iekt_ce.py) | [wandb_iekt_ce_train.py](examples/wandb_iekt_ce_train.py) |
-| `iekt_kase` | [iekt_kase.py](pykt/models/iekt_kase.py) | [wandb_iekt_kase_train.py](examples/wandb_iekt_kase_train.py) |
-| `iekt_rl` | [iekt_rl.py](pykt/models/iekt_rl.py) | [wandb_iekt_rl_train.py](examples/wandb_iekt_rl_train.py) |
-| `iekt_ck` | [iekt_ck.py](pykt/models/iekt_ck.py) | [wandb_iekt_ck_train.py](examples/wandb_iekt_ck_train.py) |
+## 模型与训练入口
 
-四个消融训练入口由 PyKT 的 `wandb_iekt_train.py` 复制而来，只改默认模型名。五个模型共用 [wandb_predict.py](examples/wandb_predict.py)，沿用 PyKT 的命令行参数，并根据 `--save_dir` 下 `config.json` 中的模型名加载对应权重。训练使用 PyKT 的 Adam `weight_decay=1e-6`，预测分别输出普通和滑动窗口测试结果。
+| 模型 | 模型文件 | 训练入口 | 设置 |
+| --- | --- | --- | --- |
+| IEKT | [iekt.py](pykt/models/iekt.py) | [wandb_iekt_train.py](examples/wandb_iekt_train.py) | 完整模型 |
+| MovCE | [iekt_ce.py](pykt/models/iekt_ce.py) | [wandb_iekt_ce_train.py](examples/wandb_iekt_ce_train.py) | 移除 CE 和认知策略损失 |
+| MovKASE | [iekt_kase.py](pykt/models/iekt_kase.py) | [wandb_iekt_kase_train.py](examples/wandb_iekt_kase_train.py) | 移除 KASE 和获取策略损失 |
+| MovRL | [iekt_rl.py](pykt/models/iekt_rl.py) | [wandb_iekt_rl_train.py](examples/wandb_iekt_rl_train.py) | 保留 CE、KASE 前向，移除两个策略梯度损失 |
+| MovCK | [iekt_ck.py](pykt/models/iekt_ck.py) | [wandb_iekt_ck_train.py](examples/wandb_iekt_ck_train.py) | 同时移除 CE、KASE 及对应损失 |
 
-## 源码对照
+四个消融模型共用的代码放在 [iekt_rl.py](pykt/models/iekt_rl.py) 的 `IEKTAblation` 中。训练入口的参数沿用完整 IEKT 的模板，各入口指定对应的默认模型名。
 
-模型接入从 [题级模型列表](pykt/config/config.py)、[模型创建分支](pykt/models/init_model.py) 和 [训练优化器分支](examples/wandb_train.py) 开始。独立目录保留了本地 PyKT 的题级 DataLoader 创建方式、训练循环和评估逻辑。模型输入在进入原版 IEKT 前统一移动到模型设备，无时间戳数据补齐题级基类所需字段。
+## 公共文件用途
 
-## 运行
+| 路径 | 用途 |
+| --- | --- |
+| [examples/data_preprocess.py](examples/data_preprocess.py) | 接收数据集名称，执行原始数据预处理并生成序列文件。 |
+| [examples/wandb_train.py](examples/wandb_train.py) | 读取配置、创建数据加载器和模型，启动训练并保存本次运行配置。 |
+| [examples/wandb_predict.py](examples/wandb_predict.py) | 五个模型共用的预测入口。读取训练目录中的模型名，加载最佳权重并评估。 |
+| [configs/data_config.json](configs/data_config.json) | 配置数据目录、题目和知识点数量、折号及各序列文件名。 |
+| [configs/kt_config.json](configs/kt_config.json) | 存放批大小、训练轮数上限和优化器等公共配置。 |
+| [pykt/preprocess/](pykt/preprocess/) | 各数据集的原始格式转换。[`data_proprocess.py`](pykt/preprocess/data_proprocess.py) 分发给对应的数据集处理器，[题级切分脚本](pykt/preprocess/split_datasets_que.py) 生成训练验证集及两种测试序列。 |
+| [pykt/datasets/init_dataset.py](pykt/datasets/init_dataset.py) · [que_data_loader.py](pykt/datasets/que_data_loader.py) | 按配置创建训练、验证和测试 DataLoader，并读取题号、知识点、作答结果及掩码。 |
+| [pykt/config/config.py](pykt/config/config.py) · [init_model.py](pykt/models/init_model.py) | 注册题目级模型，按模型名创建模型或从训练目录加载权重。 |
+| [pykt/models/train_model.py](pykt/models/train_model.py) · [evaluate_model.py](pykt/models/evaluate_model.py) | 执行训练循环、选最佳权重并计算题目级 AUC 和 ACC。 |
+| [pykt/models/que_base_model.py](pykt/models/que_base_model.py) · [iekt_utils.py](pykt/models/iekt_utils.py) | 提供题目嵌入、题级模型基类及 IEKT 使用的 GRU 和 MLP。 |
+| [pykt/utils/utils.py](pykt/utils/utils.py) | 提供随机种子设置和控制台输出工具。 |
+| [requirements.txt](requirements.txt) · [LICENSE](LICENSE) · [.gitignore](.gitignore) | 分别记录依赖、许可和 Git 忽略规则。数据、权重和运行日志保存在本地。 |
 
-在项目根目录准备依赖和数据，然后进入 `examples` 运行。以下以 PowerShell、ASSIST2009 和 MovCE 为例。
+## 准备环境
 
-```powershell
+在仓库根目录安装依赖。
+
+```bash
 python -m pip install -r requirements.txt
-$env:PYTHONPATH = (Get-Location).Path
-Set-Location examples
-python data_preprocess.py --dataset_name assist2009
-python wandb_iekt_ce_train.py --dataset_name assist2009 --fold 0 --use_wandb 0
-python wandb_predict.py --save_dir "saved_model/<本次训练的目录>" --use_wandb 0
 ```
 
-五个模型共用 [data_preprocess.py](examples/data_preprocess.py)。原始文件按脚本中的 PyKT 路径放置。如果已有 PyKT 题级序列，按 [data_config.json](configs/data_config.json) 放置训练验证、普通测试和滑动窗口测试文件即可。IEKT 数据需要同时包含题号和知识点。
+把仓库根目录加入 Python 的模块查找路径，再进入 `examples`。后续命令都从该目录运行。
 
-预处理在本地执行。训练和预测默认启用 W&B，账号凭据通过 `wandb login` 提供。训练和预测可以分别用 `--use_wandb 0` 关闭记录。
+**PowerShell**
+
+```powershell
+$env:PYTHONPATH = (Get-Location).Path
+Set-Location examples
+```
+
+**Linux 或 macOS**
+
+```bash
+export PYTHONPATH="$PWD"
+cd examples
+```
+
+## 准备数据
+
+以 ASSIST2009 为例，把原始 CSV 放在仓库根目录下的 `data/assist2009/skill_builder_data_corrected_collapsed.csv`，然后运行：
+
+```bash
+python data_preprocess.py --dataset_name assist2009
+```
+
+五个模型共用预处理产物。训练和预测需要以下题目级文件：
+
+| 文件 | 用途 |
+| --- | --- |
+| `train_valid_sequences_quelevel.csv` | 按折取训练集和验证集。 |
+| `test_sequences_quelevel.csv` | 普通独立测试。 |
+| `test_window_sequences_quelevel.csv` | 滑动窗口独立测试。 |
+
+已有 PyKT 预处理数据时，可以使用同一套题号、知识点映射生成的三份文件，并在 [data_config.json](configs/data_config.json) 填写对应目录和数据规模。使用其他数据集时，从 [data_preprocess.py](examples/data_preprocess.py) 查看原始文件路径。IEKT 需要数据同时包含题号和知识点。
+
+## 训练
+
+以下命令运行 MovCE。训练其他模型时，换成上表中的对应入口。
+
+```bash
+python wandb_iekt_ce_train.py --dataset_name assist2009 --fold 0 --use_wandb 0
+```
+
+`--fold 0` 使用第 0 折验证，其他折用于训练。五个模型默认使用种子 42、批大小 256、训练轮数上限 200、Adam 学习率 `1e-3` 和权重衰减 `1e-6`。程序检测到可用的 CUDA 时使用 GPU。
+
+训练按**普通题目级验证 AUC**选择最佳权重。日志中的 `Start training model ... save_dir: ...` 会给出本次训练目录。默认位于 `examples/saved_model/` 下，目录内包含运行配置 `config.json` 和最佳权重 `qid_model.ckpt`。
+
+## 测试
+
+把 `--save_dir` 指向本次训练生成的子目录。五个模型都使用同一条预测命令。
+
+```bash
+python wandb_predict.py --save_dir "saved_model/<本次训练的子目录>" --use_wandb 0
+```
+
+预测脚本从 `config.json` 读取模型名，用对应权重分别运行两种题目级测试，并将预测明细写入与权重相同的目录。
+
+| 输出指标 | 预测明细 |
+| --- | --- |
+| `testauc`、`testacc` | `qid_test_predictions.txt`，普通独立测试 |
+| `window_testauc`、`window_testacc` | `qid_test_window_predictions.txt`，滑动窗口独立测试 |
+
+计算消融掉点时，完整 IEKT 和四个消融使用同一数据划分、种子和测试方式。当前实验使用普通独立测试的 AUC 和 ACC 计算掉点。
+
+示例使用 `--use_wandb 0` 关闭 W&B。需要记录实验时，先运行 `wandb login`，再使用 `--use_wandb 1`。
