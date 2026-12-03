@@ -178,3 +178,29 @@ python -m pykt.preprocess.junyi2015_700k_preprocess --source data/junyi2015_7k/d
 ```
 
 Junyi2015 原始使用条件：禁止商业使用；发表研究请引用 Chang、Hsu、Chen, “Modeling Exercise Relationships in E-Learning: A Unified Approach”, EDM 2015。完整原始授权与字段说明位于 `data/junyi2015_700k/README.source.txt`，不套用其他 Junyi 版本的许可。原始镜像：https://base.ustc.edu.cn/data/JunyiAcademy_Math_Practicing_Log/junyi.rar 。
+
+## EdNet 固定 4,702 人抽样版
+
+名称为 `ednet_4702`，与原 pyKT 默认抽取5,000人的 `ednet` 分开。源数据为官方 EdNet-KT1 和 contents/questions.csv，来自 https://github.com/riiid/ednet 。此样本按 IEKT 论文的“4,702名学生、每人有效历史严格超过10条”重新抽取，**不是作者原始名单或原数据划分的复现**。
+
+采样种子42。将全量 KT1 文件按数字学生ID排序后洗牌，逐个清洗并接收历史>10条的学生，直到4,702人；随机排列后拒绝不合格学生，等价于从合格学生中不放回随机抽样。最终保留 **1,010,317条有效交互**，与论文326,267条不同，不额外截断来匹配论文数量。
+
+使用 questions.csv 的正确答案和1–7个知识点标签；排除缺失知识点/答案映射、非a–d作答、缺失或非整数时间/耗时记录。正确标签由作答与正确答案比较生成。按毫秒 timestamp 排序，同一时间以源文件行序打破平局，保留所选学生全部有效记录。知识点按官方分号列表转成下划线列表，保留官方重复标签，不无声重写原注释。
+
+共享固定样本为 `data/ednet_4702/data.txt.gz`，六行格式依次为学生ID与长度、题号、知识点、二值正误、时间戳、作答耗时。没有用户画像字段。样本本身未划分折；同门无需下载全量KT1即可在仓库根目录执行：
+
+```bash
+cd examples
+PYTHONPATH=.. python -u data_preprocess.py --dataset_name ednet_4702 --question_only
+python wandb_iekt_ce_train.py --dataset_name ednet_4702 --fold 0 --seed 42 --batch_size 256 --use_wandb 0
+```
+
+统一入口通过 `pykt/preprocess/data_proprocess.py` 调用 `pykt/preprocess/ednet_4702_preprocess.py` 解压固定样本，不重新抽学生，然后沿用题级切分流程。默认maxlen=200、min_seq_len=3、五折、数据划分种子1024；普通题级CSV字段为 `fold,uid,questions,concepts,responses,timestamps,usetimes,selectmasks`。配置自动生成到 data_config.json。旧 `ednet` 数据不受影响，各模型比较需统一使用新数据集名称。
+
+若需要从官方全量原始数据复现采样，在仓库根目录运行：
+
+```bash
+python -m pykt.preprocess.ednet_4702_preprocess --source data/ednet --output /tmp/ednet_4702_data.txt --seed 42
+```
+
+EdNet数据许可为 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)，用于非商业研究；请归属原作者并引用 Choi et al., “EdNet: A Large-Scale Hierarchical Dataset in Education”, 2019, https://arxiv.org/abs/1912.03072 。本仓库提供的采样、清洗与六行格式转换属于对原数据的修改。
