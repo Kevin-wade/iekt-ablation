@@ -5,7 +5,7 @@ from pykt.preprocess.split_datasets_que import main as split_question
 from pykt.preprocess import data_proprocess, process_raw_data
 
 dname2paths = {
-    "ednet_4702": "../data/ednet_4702/data.txt.gz",
+    "ednet_326k": "../data/ednet_326k/data.txt.gz",
     "junyi2015_700k": "../data/junyi2015_700k/data.txt.gz",
     "mathcd_grade3": "../data/MathCD/Grade3",
     "mathcd_math50k": "../data/MathCD/Math50k",

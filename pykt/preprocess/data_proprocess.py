@@ -2,9 +2,9 @@ import os, sys
 
 def process_raw_data(dataset_name,dname2paths):
     readf = dname2paths[dataset_name]
-    if dataset_name == "ednet_4702":
+    if dataset_name == "ednet_326k":
         from pathlib import Path
-        from .ednet_4702_preprocess import read_data_from_csv
+        from .ednet_326k_preprocess import read_data_from_csv
         dname = str(Path(readf).parent)
         writef = os.path.join(dname, "data.txt")
         read_data_from_csv(readf, writef)
