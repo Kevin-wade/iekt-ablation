@@ -106,4 +106,50 @@ python wandb_predict.py --save_dir "saved_model/<本次训练的子目录>" --us
 
 ## MathCD 数据预处理
 
-支持 Grade3、Math50k、MidMath 三个子集，按原始交互顺序构建 pyKT 学生级五折数据，不使用文本。参见 [预处理说明与验证证据](docs/mathcd_preprocessing.md)。
+使用 [MathCD v1.0.0 官方数据](https://github.com/ai4ed/MathCD/releases/tag/v1.0.0)，Grade3、Math50k、MidMath 分别处理，不混合各自的学生、题目和知识点 ID。暂不使用文本特征。
+
+将数据包解压到仓库的 `data/` 下，保留以下目录结构（三个子集结构相同）：
+
+```text
+data/MathCD/Grade3/
+├── raw/grade_3_data_en.csv
+└── mapping/
+    ├── id_mapping.json
+    └── q_matrix.csv
+```
+
+Math50k 的原始文件为 `raw/grade_4_5_data.csv`，MidMath 为 `raw/grade_7_data.csv`。在已激活 Python 环境的仓库根目录运行：
+
+```bash
+cd examples
+PYTHONPATH=.. python -u data_preprocess.py --dataset_name mathcd_grade3 --question_only
+PYTHONPATH=.. python -u data_preprocess.py --dataset_name mathcd_math50k --question_only
+PYTHONPATH=.. python -u data_preprocess.py --dataset_name mathcd_midmath --question_only
+```
+
+`examples/data_preprocess.py` 通过 `pykt/preprocess/data_proprocess.py` 调用 `pykt/preprocess/mathcd_preprocess.py`，生成标准六行 `data.txt`，再由原有题级切分脚本生成序列。`--question_only` 仅生成 IEKT 使用的题级文件。默认 `--min_seq_len 3 --maxlen 200 --kfold 5`。
+
+输出分别保存在 `data/mathcd_grade3/`、`data/mathcd_math50k/` 和 `data/mathcd_midmath/`；数据规模、映射及文件路径自动写入 `configs/data_config.json`。在上述 examples 目录中训练，例如：
+
+```bash
+python wandb_iekt_train.py --dataset_name mathcd_grade3 --fold 0 --seed 42 --batch_size 256 --use_wandb 0
+```
+
+### 字段
+
+| MathCD 来源 | pyKT 字段或用途 |
+| --- | --- |
+| `student_id` | 经 ID 映射生成 `uid` |
+| `exercise_id` | 经 ID 映射生成 `questions` |
+| `correct` | 二值 `responses`；不使用表示选项字母的 `response` |
+| `mapping/q_matrix.csv` 的 `kc_ids` | `concepts`；一题多个知识点用下划线连接，不重复该次作答 |
+| `interaction_order` | 学生内排序依据，不进入训练 CSV |
+| `timestamp` | `timestamps`；与交互顺序核对，并编码为无时区 1970-01-01 起的毫秒，不随机器时区改变 |
+
+普通题级序列 CSV 使用 `fold,uid,questions,concepts,responses,timestamps,selectmasks`。文本、难度等不进入模型输入。原始数据没有作答耗时，六行中间格式用 `NA` 表示，最终 CSV 不生成 `usetimes`，不编造耗时。
+
+### 划分协议
+
+从 raw 恢复每位学生的完整时间序列，复用 pyKT 的学生级约 80/20 训练测试划分。训练学生再分为五个互斥折（0–4），测试学生的 `fold=-1`；同一学生不跨训练、验证或测试集合。数据划分沿用 pyKT 固定种子 1024，模型训练默认种子为 42。
+
+这与 MathCD 官方按学生内交互随机划分的认知诊断协议不同，实验应明确标注为 MathCD 的 KT 划分，不直接与官方 CD 指标比较。序列默认按 200 截断，不足三条的尾段按 pyKT 规则舍弃，其余位置填充 -1。非法标签、缺失映射、重复作答对、缺失或重复顺序及时间顺序冲突会报错，不静默补值或去重。
