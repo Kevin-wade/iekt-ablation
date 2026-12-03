@@ -153,3 +153,28 @@ python wandb_iekt_train.py --dataset_name mathcd_grade3 --fold 0 --seed 42 --bat
 从 raw 恢复每位学生的完整时间序列，复用 pyKT 的学生级约 80/20 训练测试划分。训练学生再分为五个互斥折（0–4），测试学生的 `fold=-1`；同一学生不跨训练、验证或测试集合。数据划分沿用 pyKT 固定种子 1024，模型训练默认种子为 42。
 
 这与 MathCD 官方按学生内交互随机划分的认知诊断协议不同，实验应明确标注为 MathCD 的 KT 划分，不直接与官方 CD 指标比较。序列默认按 200 截断，不足三条的尾段按 pyKT 规则舍弃，其余位置填充 -1。非法标签、缺失映射、重复作答对、缺失或重复顺序及时间顺序冲突会报错，不静默补值或去重。
+
+## Junyi2015 约 70 万条完整学生历史样本
+
+名称为 `junyi2015_700k`，与全量 `junyi2015`、本地中间样本 `junyi2015_7k` 分开。它不是 IEKT 作者使用的 Kaggle Junyi 原样本。
+
+来源：本地 pyKT 清洗后的 Junyi2015 → 筛选有效作答严格超过 10 条的 121,056 名学生 → 按字符串学生 ID 排序、种子 42 随机抽取 7,000 人（1,505,248 条交互）→ 将这些学生按 ID 排序后用种子 42 洗牌，选取累计交互数最接近 700,000 的随机排列前缀。最终为 **3,365 名学生、699,782 条交互**。保留选中学生的全部清洗后历史与原顺序，未随机删除学生内部交互，也未截断历史来凑条数。
+
+样本位于 `data/junyi2015_700k/data.txt.gz`（pyKT 标准六行格式）。题目、知识点、标签、时间和耗时继承原 pyKT 清洗结果，具体题目与知识点规模由后续预处理自动统计。名称转义和时间单位亦继承现有清洗流程，没有重解释时间或另造映射。
+
+**此交付仅包含固定样本，尚未划分训练、验证或测试折。** 不需要全量原始数据即可从此样本继续处理。确定实验划分后，在仓库根目录运行：
+
+```bash
+cd examples
+PYTHONPATH=.. python -u data_preprocess.py --dataset_name junyi2015_700k --question_only
+```
+
+这条命令将解压固定样本到同目录的 `data.txt`，然后按 pyKT 原有流程生成题级序列并更新 `configs/data_config.json`：学生级约80/20训练测试划分、训练部分五折，划分种子1024，默认maxlen=200、min_seq_len=3。普通序列CSV字段为 `fold,uid,questions,concepts,responses,timestamps,usetimes,selectmasks`，不足三条的尾段按原流程舍弃。
+
+独立采样脚本为 `pykt/preprocess/junyi2015_700k_preprocess.py`，不改动全量版的 `junyi2015_preprocess.py`。如本地已有中间7千人样本，可在仓库根目录复现：
+
+```bash
+python -m pykt.preprocess.junyi2015_700k_preprocess --source data/junyi2015_7k/data.txt --output /tmp/junyi2015_700k_data.txt --count 700000 --seed 42
+```
+
+Junyi2015 原始使用条件：禁止商业使用；发表研究请引用 Chang、Hsu、Chen, “Modeling Exercise Relationships in E-Learning: A Unified Approach”, EDM 2015。完整原始授权与字段说明位于 `data/junyi2015_700k/README.source.txt`，不套用其他 Junyi 版本的许可。原始镜像：https://base.ustc.edu.cn/data/JunyiAcademy_Math_Practicing_Log/junyi.rar 。
