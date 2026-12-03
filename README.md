@@ -12,7 +12,7 @@
 | MovRL | [iekt_rl.py](pykt/models/iekt_rl.py) | [wandb_iekt_rl_train.py](examples/wandb_iekt_rl_train.py) | 保留 CE、KASE 前向，移除两个策略梯度损失 |
 | MovCK | [iekt_ck.py](pykt/models/iekt_ck.py) | [wandb_iekt_ck_train.py](examples/wandb_iekt_ck_train.py) | 同时移除 CE、KASE 及对应损失 |
 
-四个消融模型共用的代码放在 [iekt_rl.py](pykt/models/iekt_rl.py) 的 `IEKTAblation` 中。训练入口的参数沿用完整 IEKT 的模板，各入口指定对应的默认模型名。
+四个消融都直接继承 [iekt_ablation.py](pykt/models/iekt_ablation.py) 中的 `IEKTAblation`。每个模型文件只声明 CE、KASE 和策略梯度开关，共享逐题预测、状态更新和损失计算。消融以完整 IEKT 默认的 `reinforce` 为对照，保留的模块均按类别分布采样。完整 IEKT 的 `gumbel_st` 选项只影响完整模型。
 
 ## 公共文件用途
 
