@@ -5,6 +5,9 @@ from pykt.preprocess.split_datasets_que import main as split_question
 from pykt.preprocess import data_proprocess, process_raw_data
 
 dname2paths = {
+    "mathcd_grade3": "../data/MathCD/Grade3",
+    "mathcd_math50k": "../data/MathCD/Math50k",
+    "mathcd_midmath": "../data/MathCD/MidMath",
     "assist2009": "../data/assist2009/skill_builder_data_corrected_collapsed.csv",
     "assist2012": "../data/assist2012/2012-2013-data-with-predictions-4-final.csv",
     "assist2015": "../data/assist2015/2015_100_skill_builders_main_problems.csv",
@@ -30,6 +33,8 @@ if __name__ == "__main__":
     parser.add_argument("-l","--maxlen", type=int, default=200)
     parser.add_argument("-k","--kfold", type=int, default=5)
     # parser.add_argument("--mode", type=str, default="concept",help="question or concept")
+    parser.add_argument("--question_only", action="store_true",
+                        help="Generate only question-level files used by IEKT")
     args = parser.parse_args()
 
     print(args)
@@ -45,7 +50,8 @@ if __name__ == "__main__":
     os.system("rm " + dname + "/*.pkl")
 
     #for concept level model
-    split_concept(dname, writef, args.dataset_name, configf, args.min_seq_len,args.maxlen, args.kfold)
+    if not args.question_only:
+        split_concept(dname, writef, args.dataset_name, configf, args.min_seq_len,args.maxlen, args.kfold)
     print("="*100)
 
     #for question level model

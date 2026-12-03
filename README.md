@@ -103,3 +103,7 @@ python wandb_predict.py --save_dir "saved_model/<本次训练的子目录>" --us
 计算消融掉点时，完整 IEKT 和四个消融使用同一数据划分、种子和测试方式。当前实验使用普通独立测试的 AUC 和 ACC 计算掉点。
 
 示例使用 `--use_wandb 0` 关闭 W&B。需要记录实验时，先运行 `wandb login`，再使用 `--use_wandb 1`。
+
+## MathCD 数据预处理
+
+支持 Grade3、Math50k、MidMath 三个子集，按原始交互顺序构建 pyKT 学生级五折数据，不使用文本。参见 [预处理说明与验证证据](docs/mathcd_preprocessing.md)。

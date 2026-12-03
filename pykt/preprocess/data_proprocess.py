@@ -2,6 +2,14 @@ import os, sys
 
 def process_raw_data(dataset_name,dname2paths):
     readf = dname2paths[dataset_name]
+    if dataset_name.startswith("mathcd_"):
+        from pathlib import Path
+        from .mathcd_preprocess import read_data_from_csv
+        dname = str(Path(readf).parent.parent / dataset_name)
+        Path(dname).mkdir(parents=True, exist_ok=True)
+        writef = os.path.join(dname, "data.txt")
+        read_data_from_csv(readf, writef)
+        return dname, writef
     dname = "/".join(readf.split("/")[0:-1])
     writef = os.path.join(dname, "data.txt")
     print(f"Start preprocessing data: {dataset_name}")
