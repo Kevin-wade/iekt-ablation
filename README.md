@@ -204,3 +204,41 @@ python -m pykt.preprocess.ednet_326k_preprocess --source data/ednet --output /tm
 ```
 
 原始数据与归属：https://github.com/riiid/ednet 。EdNet数据为 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)，用于非商业研究；请引用Choi et al., “EdNet: A Large-Scale Hierarchical Dataset in Education”, 2019, https://arxiv.org/abs/1912.03072 。本样本经过筛选、抽样和六行格式转换。
+
+## 共享已预处理的 ASSIST 与 MathCD 数据
+
+仓库的 `data/preprocessed/` 提供以下固定数据包，保留本地实验实际使用的 ID 映射、五折划分和普通测试集：
+
+- `assist2009.tar.gz`
+- `assist2012.tar.gz`
+- `mathcd_grade3.tar.gz`
+- `mathcd_math50k.tar.gz`
+- `mathcd_midmath.tar.gz`
+
+每包只含 `keyid2idx.json`、`train_valid_quelevel.csv`、`train_valid_sequences_quelevel.csv`、`test_quelevel.csv`、`test_sequences_quelevel.csv`。不含滑动窗口、概念级文件、原始数据、缓存或训练结果。`configs/data_config.json` 已同步这些题级数据的维度与路径。五折、长度200、最短长度3的设置保持不变。
+
+在仓库根目录解压需要的数据包，例如：
+
+```bash
+tar -xzf data/preprocessed/assist2009.tar.gz -C data
+tar -xzf data/preprocessed/assist2012.tar.gz -C data
+tar -xzf data/preprocessed/mathcd_grade3.tar.gz -C data
+tar -xzf data/preprocessed/mathcd_math50k.tar.gz -C data
+tar -xzf data/preprocessed/mathcd_midmath.tar.gz -C data
+```
+
+解压会写入同名数据目录；若已有自己处理的版本，请先另存该目录。复用此数据包后不要再运行 raw 预处理，否则可能覆盖现有文件。训练仍使用各模型原入口，例如进入 examples 后：
+
+```bash
+PYTHONPATH=.. python wandb_iekt_ce_train.py --dataset_name assist2009 --fold 0 --seed 42 --batch_size 256 --use_wandb 0
+```
+
+普通测试必须显式选择 `--split test`，以免默认的 both 模式要求未提供的滑动窗口文件：
+
+```bash
+PYTHONPATH=.. python wandb_predict.py --save_dir saved_model/具体训练目录 --bz 256 --use_wandb 0 --split test
+```
+
+该选项仅控制加载/评估哪些测试文件，不改模型预测、掩码或指标计算。普通测试对应我们此前本地实验的口径。
+
+数据来源与归属：ASSIST2009、ASSIST2012 来自 [ASSISTments 官方数据](https://sites.google.com/site/assistmentsdata/home)；MathCD 来自 [ai4ed/MathCD v1.0.0](https://github.com/ai4ed/MathCD/releases/tag/v1.0.0)，按其 CC BY 4.0 许可共享并归属原作者。此处仅做格式转换、ID映射和KT学生级划分，MathCD划分与官方CD交互划分不同。使用数据时请遵守原数据来源的使用条件，并引用对应数据集文献。

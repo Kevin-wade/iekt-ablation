@@ -31,7 +31,7 @@ def main(params):
         curconfig = copy.deepcopy(json.load(fin))
         data_config = curconfig[dataset_name]
         data_config["dataset_name"] = dataset_name
-    test_loader, test_window_loader, _, _ = init_test_datasets(data_config, model_name, batch_size)
+    test_loader, test_window_loader, _, _ = init_test_datasets(data_config, model_name, batch_size, split=params.get("split", "both"))
 
     print(f"Start predicting model: {model_name}, embtype: {emb_type}, save_dir: {save_dir}, dataset_name: {dataset_name}")
     print(f"model_config: {model_config}")
@@ -46,7 +46,8 @@ def main(params):
 
     window_testauc, window_testacc = -1, -1
     save_test_window_path = os.path.join(save_dir, model.emb_type+"_test_window_predictions.txt")
-    window_testauc, window_testacc = evaluate(model, test_window_loader, model_name, save_path=save_test_window_path)
+    if test_window_loader is not None:
+        window_testauc, window_testacc = evaluate(model, test_window_loader, model_name, save_path=save_test_window_path)
     print(f"testauc: {testauc}, testacc: {testacc}, window_testauc: {window_testauc}, window_testacc: {window_testacc}")
 
     dres = {
@@ -61,6 +62,8 @@ def main(params):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--split", choices=["test", "both"], default="both",
+                        help="Use test for ordinary testing without sliding-window files")
     parser.add_argument("--bz", type=int, default=256)
     parser.add_argument("--save_dir", type=str, default="saved_model")
     parser.add_argument("--fusion_type", type=str, default="early_fusion,late_fusion")
