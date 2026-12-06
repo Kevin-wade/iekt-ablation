@@ -66,8 +66,8 @@ class IEKTAblation(IEKT):
         return torch.tensor(returns, dtype=torch.float, device=self.device).unsqueeze(1)
 
     def train_one_step(self, data, process=True):
-        # 有效前缀长度沿用完整 IEKT 的计算方式。
-        lengths = (data["qseqs"] != 0).sum(dim=-1) + 1
+        # 使用有效相邻作答掩码恢复长度，不能把合法题号 0 当作 padding。
+        lengths = data["masks"].sum(dim=-1) + 1
         use_cog_policy_loss = self.use_policy_gradient and self.use_cognition_policy
         use_sens_policy_loss = self.use_policy_gradient and self.use_acquisition_policy
         collect_rewards = use_cog_policy_loss or use_sens_policy_loss

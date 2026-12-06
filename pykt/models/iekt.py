@@ -144,7 +144,8 @@ class IEKT(QueBaseModel):
         seq_len = data_new['cc'].shape[1]
 
         #以下是强化学习部分内容
-        seq_num = torch.where(data['qseqs']!=0,1,0).sum(axis=-1)+1
+        # masks marks valid adjacent interactions; question ID 0 is legitimate.
+        seq_num = data['masks'].sum(dim=-1) + 1
         emb_action_tensor = torch.stack(emb_action_list, dim = 1)
         state_tensor = torch.stack(states_list, dim = 1)
         use_cog_policy_loss = self.model.cog_selection == "reinforce"
