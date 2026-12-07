@@ -82,7 +82,7 @@ def main(params):
     print(f"model_name:{model_name}")
     model = init_model(model_name, model_config, data_config[dataset_name], emb_type, dataset_name)
     print(f"model is {model}")
-    if model_name in ["iekt", "iekt_ce", "iekt_kase", "iekt_rl", "iekt_ck"]:
+    if model_name in ["iekt", "iekt_ce", "iekt_kase", "iekt_rl", "iekt_ck", "iekt_ce_rl", "iekt_kase_rl"]:
         opt = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-6)
     else:
         raise ValueError(f"未知模型：{model_name}")

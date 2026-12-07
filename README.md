@@ -1,6 +1,6 @@
-# PyKT IEKT 与四个消融模型
+# PyKT IEKT 与消融模型
 
-本项目沿用 PyKT 的题目级流程。完整 IEKT 和四个消融共用数据预处理、训练循环和预测脚本。每个模型有自己的训练入口。
+本项目沿用 PyKT 的题目级流程。完整 IEKT 和六个消融共用数据预处理、训练循环和预测脚本。每个模型有自己的训练入口。
 
 ## 模型与训练入口
 
@@ -12,7 +12,7 @@
 | MovRL | [iekt_rl.py](pykt/models/iekt_rl.py) | [wandb_iekt_rl_train.py](examples/wandb_iekt_rl_train.py) | 保留 CE、KASE 前向，移除两个策略梯度损失 |
 | MovCK | [iekt_ck.py](pykt/models/iekt_ck.py) | [wandb_iekt_ck_train.py](examples/wandb_iekt_ck_train.py) | 同时移除 CE、KASE 及对应损失 |
 
-四个消融都直接继承 [iekt_ablation.py](pykt/models/iekt_ablation.py) 中的 `IEKTAblation`。每个模型文件只声明 CE、KASE 和策略梯度开关，共享逐题预测、状态更新和损失计算。消融以完整 IEKT 默认的 `reinforce` 为对照，保留的模块均按类别分布采样。完整 IEKT 的 `gumbel_st` 选项只影响完整模型。
+四个原始消融继承 [iekt_ablation.py](pykt/models/iekt_ablation.py) 中的 `IEKTAblation`。每个模型文件只声明 CE、KASE 和策略梯度开关，共享逐题预测、状态更新和损失计算。消融以完整 IEKT 默认的 `reinforce` 为对照，保留的模块均按类别分布采样。完整 IEKT 的 `gumbel_st` 选项只影响完整模型。
 
 ## 公共文件用途
 
@@ -20,7 +20,7 @@
 | --- | --- |
 | [examples/data_preprocess.py](examples/data_preprocess.py) | 接收数据集名称，执行原始数据预处理并生成序列文件。 |
 | [examples/wandb_train.py](examples/wandb_train.py) | 读取配置、创建数据加载器和模型，启动训练并保存本次运行配置。 |
-| [examples/wandb_predict.py](examples/wandb_predict.py) | 五个模型共用的预测入口。读取训练目录中的模型名，加载最佳权重并评估。 |
+| [examples/wandb_predict.py](examples/wandb_predict.py) | 所有模型共用的预测入口。读取训练目录中的模型名，加载最佳权重并评估。 |
 | [configs/data_config.json](configs/data_config.json) | 配置数据目录、题目和知识点数量、折号及各序列文件名。 |
 | [configs/kt_config.json](configs/kt_config.json) | 存放批大小、训练轮数上限和优化器等公共配置。 |
 | [pykt/preprocess/](pykt/preprocess/) | 各数据集的原始格式转换。[`data_proprocess.py`](pykt/preprocess/data_proprocess.py) 分发给对应的数据集处理器，[题级切分脚本](pykt/preprocess/split_datasets_que.py) 生成训练验证集及两种测试序列。 |
@@ -242,3 +242,38 @@ PYTHONPATH=.. python wandb_predict.py --save_dir saved_model/具体训练目录 
 该选项仅控制加载/评估哪些测试文件，不改模型预测、掩码或指标计算。普通测试对应我们此前本地实验的口径。
 
 数据来源与归属：ASSIST2009、ASSIST2012 来自 [ASSISTments 官方数据](https://sites.google.com/site/assistmentsdata/home)；MathCD 来自 [ai4ed/MathCD v1.0.0](https://github.com/ai4ed/MathCD/releases/tag/v1.0.0)，按其 CC BY 4.0 许可共享并归属原作者。此处仅做格式转换、ID映射和KT学生级划分，MathCD划分与官方CD交互划分不同。使用数据时请遵守原数据来源的使用条件，并引用对应数据集文献。
+
+## 联合消融：移除 CE + RL 或 KASE + RL
+
+`w/o` 表示移除。以下两组复用现有消融基类，不改变预处理、预测和状态更新公式。
+
+| 表格名称 | 模型参数 | 实现 | 训练入口 |
+|---|---|---|---|
+| IEKT w/o (CE + RL) | `iekt_ce_rl` | `pykt/models/iekt_ce_rl.py` | `examples/wandb_iekt_ce_rl_train.py` |
+| IEKT w/o (KASE + RL) | `iekt_kase_rl` | `pykt/models/iekt_kase_rl.py` | `examples/wandb_iekt_kase_rl_train.py` |
+
+前者在 w/o CE 的基础上关闭 KASE 的策略梯度损失；后者在 w/o KASE 的基础上关闭 CE 的策略梯度损失。两组均只用预测交叉熵训练。剩余模块仍按概率离散采样向量，向量内容可通过预测损失学习；离散选择不可微且不再有策略梯度，选择网络参数不更新。不是用均值向量、最大概率选择或 Gumbel 替换。
+
+从项目根目录进入 `examples`，例如 ASSIST2009 五折训练（CUDA 可用时自动使用 CUDA，否则使用 CPU）：
+
+```bash
+cd examples
+for fold in 0 1 2 3 4; do
+  PYTHONPATH=.. python -u wandb_iekt_ce_rl_train.py --dataset_name assist2009 --fold "$fold" --seed 42 --batch_size 256 --num_epochs 200 --use_wandb 0
+done
+```
+
+另一组将入口替换为 `wandb_iekt_kase_rl_train.py`。`--dataset_name` 可改为已预处理的数据集名称，沿用同一划分。默认配置与原消融一致，五折轮流作验证集，按最佳验证 AUC 保存权重。
+
+训练后对每个训练目录运行普通题目级测试，不加载滑动窗口：
+
+```bash
+PYTHONPATH=.. python -u -c '
+from pykt.utils import set_seed
+from wandb_predict import main
+set_seed(42)
+main(dict(save_dir="saved_model/具体训练目录", split="test", bz=256, use_wandb=0))
+'
+```
+
+最终汇报五个模型检查点在同一独立测试集上的 AUC、ACC 均值与样本标准差（ddof=1）。
